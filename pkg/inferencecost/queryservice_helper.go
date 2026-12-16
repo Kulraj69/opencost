@@ -99,7 +99,14 @@ func ParseInferenceCostTimeseriesRequest(qp mapper.PrimitiveMap) (*QueryRequest,
 	if qp.Get("accumulate", "") == "" {
 		return nil, fmt.Errorf("missing required 'accumulate' parameter for timeseries endpoint: must be one of hour, day, week, month")
 	}
-	if req.Accumulate == opencost.AccumulateOptionNone || req.Accumulate == opencost.AccumulateOptionAll {
+	// Accept exactly the documented set. Rejecting only none and all let
+	// quarter through, and stepFromAccumulate has no case for it, so the step
+	// fell back to the whole window and the endpoint answered with a single
+	// set instead of a 400.
+	switch req.Accumulate {
+	case opencost.AccumulateOptionHour, opencost.AccumulateOptionDay,
+		opencost.AccumulateOptionWeek, opencost.AccumulateOptionMonth:
+	default:
 		return nil, fmt.Errorf("invalid 'accumulate' parameter for timeseries endpoint: must be one of hour, day, week, month")
 	}
 	return req, nil

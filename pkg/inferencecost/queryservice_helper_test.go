@@ -191,3 +191,33 @@ func TestParseInferenceCostRequest_WindowOverLimit(t *testing.T) {
 		t.Fatal("a multi-year window must be rejected")
 	}
 }
+
+func TestParseInferenceCostTimeseriesRequest_RejectsUnsupportedAccumulate(t *testing.T) {
+	// The endpoint documents hour, day, week and month. Anything else has to be
+	// rejected: an unrecognised value falls through to a single window covering
+	// the whole request, which silently answers a different question.
+	for _, value := range []string{"quarter", "none", "all", "fortnight"} {
+		_, err := ParseInferenceCostTimeseriesRequest(makeQP(map[string]string{
+			"window":     validWindowStr(),
+			"accumulate": value,
+		}))
+		if err == nil {
+			t.Fatalf("expected an error for accumulate=%q on the timeseries endpoint, got nil", value)
+		}
+	}
+}
+
+func TestParseInferenceCostTimeseriesRequest_AcceptsDocumentedAccumulate(t *testing.T) {
+	for _, value := range []string{"hour", "day", "week", "month"} {
+		req, err := ParseInferenceCostTimeseriesRequest(makeQP(map[string]string{
+			"window":     validWindowStr(),
+			"accumulate": value,
+		}))
+		if err != nil {
+			t.Fatalf("accumulate=%q must be accepted: %v", value, err)
+		}
+		if req.Step <= 0 {
+			t.Fatalf("accumulate=%q produced a non-positive step %s", value, req.Step)
+		}
+	}
+}
